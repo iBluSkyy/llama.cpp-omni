@@ -8,6 +8,7 @@ on:
       - '.github/workflows/build-omni-artifact.yml'
       - 'src/llama-mmap.h'
       - 'src/llama-moe-slot.cpp'
+      - 'tools/omni/omni-ios.cpp'
 
 concurrency:
   group: build-omni-artifact

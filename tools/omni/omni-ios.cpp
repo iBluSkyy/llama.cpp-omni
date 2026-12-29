@@ -32,7 +32,10 @@
 #include <thread>
 #include <vector>
 
-#if defined(__unix__) || (defined(__APPLE__) && defined(__MACH__))
+#if defined(_WIN32)
+#include <fcntl.h>
+#include <io.h>
+#elif defined(__unix__) || (defined(__APPLE__) && defined(__MACH__))
 #include <fcntl.h>
 #include <unistd.h>
 #endif
@@ -752,14 +755,24 @@ int32_t omni_ios_probe_read_bw(const char * path, int32_t threads, int32_t budge
         return -1;
     }
     constexpr size_t kMiB = 1024 * 1024;
+#ifdef _WIN32
+    const int flags = _O_RDONLY | _O_BINARY;
+    const int fd0 = ::_open(path, flags);
+#else
     const int flags = O_RDONLY;
     const int fd0 = ::open(path, flags);
+#endif
     if (fd0 < 0) {
         fprintf(stderr, "[rw] open failed: %s\n", path);
         return -2;
     }
+#ifdef _WIN32
+    const int64_t size = ::_lseeki64(fd0, 0, SEEK_END);
+    ::_close(fd0);
+#else
     const off_t size = ::lseek(fd0, 0, SEEK_END);
     ::close(fd0);
+#endif
     if (size <= 0) {
         return -3;
     }
@@ -774,7 +787,17 @@ int32_t omni_ios_probe_read_bw(const char * path, int32_t threads, int32_t budge
         std::vector<uint8_t> buf(n);
         size_t done = 0;
         while (done < n) {
-            const ssize_t r = ::pread(fd, buf.data() + done, n - done, off + (off_t) done);
+#ifdef _WIN32
+            int64_t r;
+            if (::_lseeki64(fd, (int64_t) (off + (off_t) done), SEEK_SET) < 0) {
+                r = -1;
+            } else {
+                r = ::_read(fd, buf.data() + done,
+                            (unsigned int) std::min<size_t>(n - done, (size_t) 1 << 20));
+            }
+#else
+            const int64_t r = ::pread(fd, buf.data() + done, n - done, off + (off_t) done);
+#endif
             if (r <= 0) break;
             done += (size_t) r;
         }
@@ -789,11 +812,15 @@ int32_t omni_ios_probe_read_bw(const char * path, int32_t threads, int32_t budge
         static std::atomic<uint64_t> run_seq{0};
         const uint64_t my_seq = run_seq.fetch_add(1, std::memory_order_relaxed);
         const off_t win_len = (off_t) (1280 * 1024 * 1024);
-        const off_t win_start = (off_t) (my_seq * (uint64_t) win_len) % std::max<off_t>(1, size - win_len);
+        const off_t win_start = (off_t) (my_seq * (uint64_t) win_len) % (off_t) std::max<int64_t>(1, (int64_t) size - (int64_t) win_len);
         const off_t window = win_len;
         for (int t = 0; t < threads; ++t) {
             th.emplace_back([&, t] {
+#ifdef _WIN32
+                const int fd = ::_open(path, flags);
+#else
                 const int fd = ::open(path, flags);
+#endif
 #ifdef F_NOCACHE
                 ::fcntl(fd, F_NOCACHE, 1);
 #endif
@@ -815,7 +842,11 @@ int32_t omni_ios_probe_read_bw(const char * path, int32_t threads, int32_t budge
                     local += read_span(fd, off, block);
                 }
                 got.fetch_add(local, std::memory_order_relaxed);
+#ifdef _WIN32
+                ::_close(fd);
+#else
                 ::close(fd);
+#endif
             });
         }
         for (auto & x : th) x.join();
