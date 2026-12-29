@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/build-omni-artifact.yml'
+      - 'src/llama-mmap.h'
+      - 'src/llama-moe-slot.cpp'
 
 concurrency:
   group: build-omni-artifact

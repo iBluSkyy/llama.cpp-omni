@@ -31,6 +31,10 @@
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
+struct iovec {
+    void * iov_base;
+    size_t iov_len;
+};
 #else
 #include <fcntl.h>
 #include <sys/uio.h>
@@ -1860,8 +1864,21 @@ struct llama_moe_slot_runtime::impl {
             }
             size_t done = 0;
             while (done < r.len) {
-                const ssize_t got = ::pread(r.fd, buf.data() + done, r.len - done,
+#ifdef _WIN32
+                int64_t got;
+                {
+                    std::lock_guard<std::mutex> lock(io_mutex);
+                    if (_lseeki64(r.fd, (int64_t) (r.off + done), SEEK_SET) < 0) {
+                        got = -1;
+                    } else {
+                        got = _read(r.fd, buf.data() + done,
+                                    (unsigned int) std::min<size_t>(r.len - done, (size_t) 1 << 20));
+                    }
+                }
+#else
+                const int64_t got = ::pread(r.fd, buf.data() + done, r.len - done,
                                             (off_t) (r.off + done));
+#endif
                 if (got <= 0) {
                     break;
                 }
@@ -2204,9 +2221,9 @@ struct llama_moe_slot_runtime::impl {
             if (_lseeki64(fd, (int64_t) (offset + done), SEEK_SET) < 0) {
                 throw std::runtime_error("failed to seek MoE experts");
             }
-            const ssize_t result = _read(fd, cur[0].iov_base, (unsigned int) cur[0].iov_len);
+            const int64_t result = _read(fd, cur[0].iov_base, (unsigned int) cur[0].iov_len);
 #else
-            const ssize_t result = preadv(fd, cur, cn, (off_t) (offset + done));
+            const int64_t result = preadv(fd, cur, cn, (off_t) (offset + done));
 #endif
             if (result < 0 && errno == EINTR) {
                 continue;
