@@ -257,7 +257,7 @@ public:
     void set_input_v_rot(ggml_tensor * dst) const;
 
     // Collect pos-ordered (stable by cell index) T/H/W for seq_id. T=pos, H=ext.y, W=ext.x.
-    bool collect_seq_thw(
+    LLAMA_API bool collect_seq_thw(
             llama_seq_id              seq_id,
             std::vector<llama_pos> & out_t,
             std::vector<llama_pos> & out_h,
@@ -267,7 +267,7 @@ public:
     // (IMROPE section-wise), then update cell pos/ext. `old_t/h/w` and `new_t/h/w`
     // describe the suffix starting at sequence index `start` (pos-ordered cells).
     // Empty `ils` = every layer in this cache. Caller must apply pending K-shift first.
-    bool realign_seq_canvas_keys(
+    LLAMA_API bool realign_seq_canvas_keys(
             llama_seq_id                 seq_id,
             int32_t                     start,
             const std::vector<llama_pos> & old_t,

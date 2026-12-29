@@ -9,6 +9,14 @@ on:
       - 'src/llama-mmap.h'
       - 'src/llama-moe-slot.cpp'
       - 'tools/omni/omni-ios.cpp'
+      - 'tools/server/ws_handler.cpp'
+      - 'tools/server/server-omni.cpp'
+      - 'tools/omni/vision.cpp'
+      - 'src/llama-kv-cache.h'
+      - 'src/llama-kv-cache-iswa.h'
+      - 'src/llama-memory-hybrid.h'
+      - 'src/llama-memory-hybrid-iswa.h'
+      - 'src/llama-model.h'
 
 concurrency:
   group: build-omni-artifact
@@ -22,6 +30,12 @@ jobs:
     steps:
       - name: Clone fork
         uses: actions/checkout@v4
+
+      - name: ccache
+        uses: ggml-org/ccache-action@v1.2.21
+        with:
+          key: omni-artifact-windows-x64-cuda-12.4
+          append-timestamp: false
 
       - name: Install CUDA Toolkit 12.4
         uses: ./.github/actions/windows-setup-cuda
@@ -48,7 +62,7 @@ jobs:
             -DGGML_RPC=OFF ^
             -DGGML_CUDA_CUB_3DOT2=ON ^
             -DCMAKE_CUDA_ARCHITECTURES=86
-          cmake --build build --config Release -j %NUMBER_OF_PROCESSORS% --target llama-omni-server llama-omni-cli
+          cmake --build build --config Release -j %NUMBER_OF_PROCESSORS% --target llama-omni-server llama-omni-cli -- -k 0
 
       - name: Stage artifact (exe + DLLs + CUDA runtime)
         shell: pwsh

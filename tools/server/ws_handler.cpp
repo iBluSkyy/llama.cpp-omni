@@ -12,11 +12,17 @@
 #include <thread>
 #include <vector>
 
+#ifndef _WIN32
 #include <fcntl.h>
 #include <unistd.h>
+#endif
 #if defined(__APPLE__) && defined(__MACH__)
 #include <limits.h>
 #include <mach-o/dyld.h>
+#elif defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
 #endif
 
 #include <cpp-httplib/httplib.h>
@@ -68,6 +74,15 @@ static std::string o5_default_ref_audio_path() {
             exe_dir = (ec ? fs::path(buf) : p).parent_path().string();
         }
     }
+#elif defined(_WIN32)
+    {
+        char buf[MAX_PATH];
+        const DWORD n = GetModuleFileNameA(nullptr, buf, (DWORD) sizeof(buf) - 1);
+        if (n > 0) {
+            buf[n] = 0;
+            exe_dir = fs::path(buf).parent_path().string();
+        }
+    }
 #else
     {
         char buf[FILENAME_MAX];
@@ -89,29 +104,19 @@ static std::string o5_default_ref_audio_path() {
         }
     }
     static const std::string embedded = []() -> std::string {
-        const char * tmp = std::getenv("TMPDIR");
-        std::string pattern = std::string(tmp && *tmp ? tmp : "/tmp") +
-                              "/omni-o5-default-ref-audio-XXXXXX";
-        std::vector<char> path(pattern.begin(), pattern.end());
-        path.push_back('\0');
-        const int fd = mkstemp(path.data());
-        if (fd < 0) {
+        std::error_code ec;
+        const fs::path tmp = fs::temp_directory_path(ec) / "omni-o5-default-ref-audio.wav";
+        if (ec) {
             return "";
         }
-        const unsigned char * data = default_ref_audio_wav;
-        const size_t len = default_ref_audio_wav_len;
-        size_t off = 0;
-        while (off < len) {
-            const ssize_t w = write(fd, data + off, len - off);
-            if (w <= 0) {
-                close(fd);
-                unlink(path.data());
-                return "";
-            }
-            off += (size_t) w;
+        std::ofstream out(tmp, std::ios::binary);
+        if (!out) {
+            return "";
         }
-        close(fd);
-        return std::string(path.data());
+        out.write(reinterpret_cast<const char *>(default_ref_audio_wav),
+                  static_cast<std::streamsize>(default_ref_audio_wav_len));
+        out.close();
+        return out ? tmp.string() : std::string();
     }();
     return embedded;
 }
