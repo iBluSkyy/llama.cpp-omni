@@ -48,7 +48,7 @@ jobs:
             -DLLAMA_BUILD_TOOLS=ON ^
             -DLLAMA_BUILD_TESTS=OFF ^
             -DLLAMA_BUILD_EXAMPLES=OFF ^
-            -DLLAMA_BUILD_BORINGSSL=ON ^
+            -DLLAMA_BUILD_BORINGSSL=OFF ^`r`n            -DLLAMA_OPENSSL=OFF ^
             -DGGML_NATIVE=OFF ^
             -DGGML_BACKEND_DL=OFF ^
             -DGGML_CPU_ALL_VARIANTS=OFF ^
