@@ -31,12 +31,6 @@ jobs:
       - name: Clone fork
         uses: actions/checkout@v4
 
-      - name: ccache
-        uses: ggml-org/ccache-action@v1.2.21
-        with:
-          key: omni-artifact-windows-x64-cuda-12.4
-          append-timestamp: false
-
       - name: Install CUDA Toolkit 12.4
         uses: ./.github/actions/windows-setup-cuda
         with:
